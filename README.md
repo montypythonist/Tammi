@@ -1,6 +1,6 @@
 # TAMMI: True Adaptive Modeling Multiemotional Intelligence
 ## (Webcam version)
-True Adaptive Modeling Multiemotional Intelligence, or "TAMMI" for short, is an EI, emotional intelligence, that helps users correctly identify the emotions of others and interpret social cues more accurately. This project is targeted towards those who are neurodivergent, have some form of alexithymia, or general blindness towards social/emotional cues, however it is not restricted only to people with those conditions.
+True Adaptive Modeling Multiemotional Intelligence, or "TAMMI" for short, is an EI, emotional intelligence, that helps users correctly identify the emotions of others and interpret social cues more accurately. This project is targeted towards those who are neurodivergent, have some form of alexithymia, are hard of hearing/often need captions, or general difficulty towards perceiving social/emotional cues, however it is not restricted only to people with those conditions.
 
 ## Changes Made:
 
@@ -28,8 +28,3 @@ True Adaptive Modeling Multiemotional Intelligence, or "TAMMI" for short, is an 
 - Author: Hatman
 - Evaluated Accuracy: 0.6262
 - Source: https://huggingface.co/Hatman/audio-emotion-detection
-
-
--------------
-
-<sub>did you know you can't put comments in markdown without using HTML tags? this is actually just a trick using HTML tags. this is not a comment... sorry :/</sub>
