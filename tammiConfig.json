@@ -1,5 +1,4 @@
 {
-  "visualEnabled": true,
-  "auditoryEnabled": true,
-  "sarcasmEnabled": true
+  "emotionsEnabled": true,
+  "captionsEnabled": true
 }

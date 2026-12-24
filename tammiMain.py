@@ -1,79 +1,60 @@
 from tammi import *
 
-
 def main():
-    if visualEnabled: # if the user enabled visual emotion detection
-        visual = VisualCues() 
-    if auditoryEnabled: # if the user enabled auditory emotion detection
-        audio = AuditoryCues(duration=1)
-    cam = cv.VideoCapture(0)
+    if (emotionsEnabled or captionsEnabled): # i saw this answer in a dream at 4 am
+        if emotionsEnabled: # if user enabled emotion detection
+            emotionDetect = EmotionCues()
+        if captionsEnabled: # if user enabled captions
+            captionSTT = SpeechToText()
+        
 
-    try:
-        while True:
-            success, frame = cam.read() # cv2 dont fail me now!!!!
-            if not success:
-                break
-            
-            if visualEnabled:
-                visual_probs = visual.predict_probs(frame) # visual predictions
-                topk = torch.topk(visual_probs, k=3) # get most likely prediction of emotions
-                top_label = [visual.model.config.id2label[i] for i in topk.indices.tolist()] # map indices to label
-                top_prob = topk.values.tolist() # get probabilities
-                
-                # overlay predictions on video feed
-                for i, (label, prob) in enumerate(zip(top_label, top_prob)):
-                    text = f"Visual: {label}: {prob*100:.1f}%"
-                    cv.putText(frame, text, (10, 30 + i*30), cv.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 0), 2)
+        try:
+            while True:
+                cam = cv.VideoCapture(0)
+                success, frame = cam.read() # cv2 dont fail me now!!!!
+                if not success:
+                    break
+                if emotionsEnabled:
+                    cv.putText(frame, "STT:", (10, 30 + 110), cv.FONT_HERSHEY_SIMPLEX, 0.8, (255, 0, 0), 2)
+                    probs = emotionDetect.predict_probs(frame) # visual predictions
+                    topk = torch.topk(probs, k=3) # get most likely prediction of emotions
+                    top_label = [emotionDetect.model.config.id2label[i] for i in topk.indices.tolist()] # map indices to label
+                    top_prob = topk.values.tolist() # get probabilities
                     
+                    # overlay predictions on video feed
+                    for i, (label, prob) in enumerate(zip(top_label, top_prob)):
+                        text = f"Visual: {label}: {prob*100:.1f}%"
+                        cv.putText(frame, text, (10, 30 + i*30), cv.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 0), 2)
+                    
+                
+                    # sarcasm/playfulness detection
+                    # warning: peak jank performance below >:/ 
+                    # overlay predictions on video feed (jk) (or not?)
+                    probs = emotionDetect.predict_probs(frame) if emotionsEnabled else None
+                    sarcasm = emotionDetect.playful_score(probs)
+                    sarcasm = round(sarcasm, 2) #round to 2nd place
+                    if sarcasm > 0.25:  # threshold
+                        cv.putText(frame, f"Likely Joking/Playful/Sarcastic: ({sarcasm})%", (10, 30 + 160),
+                                cv.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 255), 2)
 
-            if auditoryEnabled:
-                # audio predictions (unlike visual predictions, there is only one emotion prediction for audio)
-                audio_probs = audio.latest_probs # get latest audio probabilities
-                audio_top_idx = torch.argmax(audio_probs).item() # index of most likely emotion
-                audio_label = audio.model.config.id2label[audio_top_idx] # map index to label
-                audio_conf = audio_probs[audio_top_idx].item() * 100 # confidence of most likely emotion
-                audio_text = f"Audio: {audio_label}: {audio_conf:.1f}%" 
-                # overlay predictions on video feed... shocker.
-                cv.putText(frame, audio_text, (10, 30 + 110), cv.FONT_HERSHEY_SIMPLEX, 0.8, (255, 0, 0), 2)
+                if captionsEnabled:
+                    # overlay captions on video feed... shocker.
+                    stt = "STT: " + captionSTT.transcription
+                    cv.putText(frame, stt, (10, 140), cv.FONT_HERSHEY_SIMPLEX, 0.8, (255, 0, 0), 2)
 
+                # whats gaming my gamers
+                cv.imshow("TRUE ADAPTIVE MODELING MULTIEMOTIONAL INTELLIGENCE - Computer Webcam", frame)
 
-            # multimodal playful/joke/sarcasm detection
-            # existing visual_probs from predict_probs()
-            visual_probs = visual.predict_probs(frame) if visualEnabled else None
+                if cv.waitKey(1) & 0xFF == ord("q"): # press "q" on keyboard to end
+                    break
 
-            # sarcasm/playfulness detection
-            if sarcasmEnabled:  # if the user enabled sarcasm detection
-                # warning: peak jank performance below >:/ 
-                # the complicated nest of if statements is to handle all 3 cases of visual/audio/both being enabled
-                # if only one is enabled, just use that one's playful score
-                if visualEnabled:
-                    visual_playful = visual.playful_score(visual_probs)
-                if auditoryEnabled:
-                    audio_playful = audio.playful_score()
-                if visualEnabled and auditoryEnabled:
-                    combined_playful = (visual_playful + audio_playful) / 2.0  # average the two scores
-                elif visualEnabled and not auditoryEnabled:
-                    combined_playful = visual_playful
-                elif auditoryEnabled and not visualEnabled:
-                    combined_playful = audio_playful
-                else:
-                    combined_playful = 0.0  # fallback if neither enabled
-
-                # overlay predictions on video feed (jk)
-                if combined_playful > 0.25:  # threshold
-                    cv.putText(frame, "Likely Joking/Playful/Sarcastic", (10, 30 + 160),
-                            cv.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 255), 2)
-
-            # whats gaming my gamers
-            cv.imshow("TRUE ADAPTIVE MODELING MULTIEMOTIONAL INTELLIGENCE - Computer Webcam", frame)
-
-            if cv.waitKey(1) & 0xFF == ord("q"): # press "q" on keyboard to end
-                break
-    finally: # end detections here if user ends the program
-        if auditoryEnabled:
-            audio.running = False
-        cam.release()
-        cv.destroyAllWindows()
+        finally: # end detections here if user ends the program
+            print("\ngoodbye")
+            if captionsEnabled:
+                captionSTT.running = False
+            if emotionsEnabled:
+                cam.release()
+                cv.destroyAllWindows()
 
 
 # me when i run the main program and all my functions get called, frfr

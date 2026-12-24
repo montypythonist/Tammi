@@ -1,15 +1,24 @@
 from tammiDependencies import *
-from tammiJSON import *
+import json
 
-
-if visualEnabled:
+with open('tammiConfig.json', 'r') as config:
+    # get configuration settings from config.json (what detections does the user want/not want for faster runtime)
+    # possible reduction of lag?! this is unprecedented
+    config = json.load(config)
+    emotionsEnabled = config["emotionsEnabled"]
+    captionsEnabled = config["captionsEnabled"]
     
-    class VisualCues:
+    # inefficient way of cleaning up lag from running processes that doesn't actually work because we haven't implemented it in the regular tammi.py
+    # jk we did it now >:3
+    print("tammiConfig.json loaded...")
 
+if emotionsEnabled:
+    class EmotionCues:
         def __init__(self):
             # load processor + model (INITIAL LOADING!!! SHOULD NOT HAPPEN AGAIN AFTER U RUN THIS CODE FOR THE FIRST TIME!)
             self.processor = BeitImageProcessor.from_pretrained("Tanneru/Facial-Emotion-Detection-FER-RAFDB-AffectNet-BEIT-Large") # processor prepares input data for the model
             self.model = BeitForImageClassification.from_pretrained("Tanneru/Facial-Emotion-Detection-FER-RAFDB-AffectNet-BEIT-Large") # model is the neural network that makes predictions
+            print("emotion weights loaded")
             # difference between a processor and a model:
             # processor prepares input data for the model (e.g., normalization, resizing)
             # model is the neural network that makes predictions
@@ -27,7 +36,7 @@ if visualEnabled:
             self.prob_history = deque(maxlen=7)  # store last 7 predictions for better smoothing
             self.smoothed_probs = None
             self.latest_emotion = ("neutral", 0.0)
-
+            
         def predict_probs(self, frame): 
             rgb = cv.cvtColor(frame, cv.COLOR_BGR2RGB)  # convert opencv frames to Pillow image to apply models on
             pil_img = Image.fromarray(rgb)  # convert numpy array to PIL image
@@ -50,13 +59,13 @@ if visualEnabled:
                 "sad": 1.0,
                 "anger": 1.0,
                 "fear": 1.2,
-                "disgust": 1.3,
+                "disgust": 0.9,
                 "surprise": 0.7
             }
             adjusted_probs = probs.clone() # copy original probabilities
             for i, label in enumerate(self.model.config.id2label.values()):  # iterate over emotion labels
                 bias = emotion_bias.get(label, 1.0)
-                adjusted_probs[i] *= bias  # apply bias
+                adjusted_probs[i] *= bias  # apply bias ;)
             
             # normalize again so probabilities sum to 1
             adjusted_probs /= adjusted_probs.sum()
@@ -71,35 +80,32 @@ if visualEnabled:
 
             return exaggerated_probs  # tensor of probabilities
 
-        if sarcasmEnabled:
-            def playful_score(self, probs):
-                # Heuristic playful/joke/sarcasm detection from visual cues
-                happy = probs[3].item()
-                surprise = probs[6].item()
-                combined_playfulness = happy + 0.5 * surprise  # playfulness score
+        def playful_score(self, probs):
+            # playful/joke/sarcasm detection from cues
+            # playfulness = happy + surprise basically... idk lmao
+            # ex: higher playfulness score in  model indicates playful tone
+            # adjust according to Hatman/audio-emotion-detection id2label mapping
+            happy = probs[3].item() # get probability of happy emotion
+            surprise = probs[6].item() # get probability of surprise emotion
+            combined_playfulness = happy + 0.5 * surprise  # playfulness score
+            # Optional: override latest_emotion if overly playful/sarcastic
+            if self.latest_emotion[0] in ["sad", "anger", "disgust", "surprise"] and combined_playfulness > 0.5:
+                self.latest_emotion = ("playful/sarcastic", combined_playfulness * 100)
 
-                # Optional: override latest_emotion if overly playful/sarcastic
-                if self.latest_emotion[0] in ["sad", "anger", "disgust", "surprise"] and combined_playfulness > 0.5:
-                    self.latest_emotion = ("playful/sarcastic", combined_playfulness * 100)
-
-                return combined_playfulness
-
-if auditoryEnabled:
-    
-    class AuditoryCues:
-
-        # audio recording settings
-        def __init__(self, duration=0.5, sample_rate=16000):
-            # load processor + model (INITIAL LOADING!!! SHOULD NOT HAPPEN AGAIN AFTER U RUN THIS CODE FOR THE FIRST TIME!)
-            self.processor = AutoFeatureExtractor.from_pretrained("Hatman/audio-emotion-detection") # processor prepares input data for the model
-            self.model = AutoModelForAudioClassification.from_pretrained("Hatman/audio-emotion-detection") # model is the neural network that makes predictions
-            self.duration = duration # seconds per recording, 1 by default
+            return combined_playfulness
+        
+if captionsEnabled:    
+    class SpeechToText:
+        def __init__(self, duration=3, sample_rate=16000):
+            self.duration = duration # seconds per recording, 1 by default, but you are allowed to change it
             self.sample_rate = sample_rate # MUST BE 16000!!!!!! IF YOU CHANGE IT EVERYTHING BREAKS >:(
-            self.latest_probs = torch.zeros(len(self.model.config.id2label)) # initialize with zeros
             self.running = True # flag to control recording thread
+            self.transcription = "Loading captions..."
             threading.Thread(target=self._record_loop, daemon=True).start() # start recording thread
-
+            print("transcribing audio...")
+            
         def _record_loop(self):
+            # COMBINED FUNCTION LETS SEE IF IT WORKS??
             while self.running:
                 audio = sd.rec(int(self.duration * self.sample_rate), # record audio from microphone and return as numpy array
                             samplerate=self.sample_rate, channels=1, dtype="float32")
@@ -107,28 +113,10 @@ if auditoryEnabled:
                 audio = np.squeeze(audio) # remove single-dimensional entries from the shape of an array
                 audio = nr.reduce_noise(y=audio, sr=self.sample_rate) # reduce background noise
                 audio = audio / np.max(np.abs(audio) + 1e-8) # normalize volume
-                inputs = self.processor(audio, sampling_rate=self.sample_rate, return_tensors="pt") # preprocess and run model
-                with torch.no_grad():
-                    outputs = self.model(**inputs) # get logits
-                self.latest_probs = F.softmax(outputs.logits, dim=-1)[0] # softmax to get probabilities
                 if not hasattr(self, "whisper_model"): # load whisper model only once
-                    self.whisper_model = whisper.load_model("tiny") 
-
-                # Transcribe audio
-                text_result = self.whisper_model.transcribe(audio, fp16=False) # fp16=False to avoid potential issues on some hardware
-                text = text_result["text"]
-                self.latest_emotion = ("sarcasm/joking/playful", 100.0) # override latest emotion if sarcasm detected
-                
-        if sarcasmEnabled:
-            def playful_score(self):
-                # heuristic playful/joke/sarcasm detection from audio cues
-                # playfulness = happy + surprise basically... idk lmao (but for audio!)
-                # ex: higher playfulness score in audio model indicates playful tone
-                # adjust according to Hatman/audio-emotion-detection id2label mapping
-                happy_idx = 3 if 3 in self.model.config.id2label else 0 # fallback to 0 if index not found
-                surprise_idx = 6 if 6 in self.model.config.id2label else 0 # fallback to 0 if index not found
-                happy = self.latest_probs[happy_idx].item() # get probability of happy emotion
-                surprise = self.latest_probs[surprise_idx].item() # get probability of surprise emotion
-                return (happy + 0.5 * surprise)
-            
-# this is line 144 of tammi.py :> isnt that crazy? 144 lines of code in one file, what a madlad
+                    self.whisper_model = whisper.load_model("small") 
+                    # small is best for the laptop i am testing on, you can test higher/lower but it becomes kinda wack
+                    # levels: tiny, base, small, medium, large, turbo
+                text_result = self.whisper_model.transcribe(audio, fp16=False) # fp16=False to avoid potential issues on some hardware :0
+                # transcribe audio :D
+                self.transcription = text_result["text"]
