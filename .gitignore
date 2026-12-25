@@ -43,3 +43,8 @@ fp-info-cache
 
 # Build directories
 build/
+
+.DS_Store
+# macos file
+
+*.pyc
