@@ -9,7 +9,7 @@ Dataset models used are at the bottom :)
 
 ## Changelog + Announcements:
 
-### Dec 24, 2026
+### Dec 24, 2026:
 - added basic captions feature! (very laggy and chopped, will be refined in prototype)
 - consolidated emotion detection category
     - specifically i removed audio emotion detection for now (captions will still be added tho)
