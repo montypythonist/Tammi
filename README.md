@@ -9,7 +9,7 @@ Dataset models used are at the bottom :)
 
 ## Changelog + Announcements:
 
-### Dec 27, 2026:
+### Jan 1, 2026:
 - got basic components planned out (like very vaguely and will be updated in a bit)
 - changed code slightly
 
