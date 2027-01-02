@@ -1,15 +1,19 @@
 # TAMMI: True Adaptive Modeling Multiemotional Intelligence
-## (Webcam version)
+## (Prototype glasses version)
 True Adaptive Modeling Multiemotional Intelligence, or "TAMMI" for short, is an EI, emotional intelligence, that helps users correctly identify the emotions of others and interpret social cues more accurately. This project is targeted towards those who are neurodivergent, have some form of alexithymia, are hard of hearing/often need captions, or general difficulty towards perceiving social/emotional cues, however it is not restricted only to people with those conditions.
 
-Webcam version: the prototype *code* for TAMMI, my first ever work
+Prototype glasses version: the prototype code AND the PCB with basic components
 
 Dataset models used are at the bottom :)
 
 
 ## Changelog + Announcements:
 
-### Dec 24, 2026
+### Dec 27, 2026:
+- got basic components planned out (like very vaguely and will be updated in a bit)
+- changed code slightly
+
+### Dec 24, 2026:
 - added basic captions feature! (very laggy and chopped, will be refined in prototype)
 - consolidated emotion detection category
     - specifically i removed audio emotion detection for now (captions will still be added tho)
